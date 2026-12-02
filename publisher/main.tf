@@ -8,13 +8,15 @@
 locals {
   # 購読側が ARN を組み立てられるように、名前は完全に固定する（publisher は選べない）
   topic_name = "sugi-ds-${var.service}-${var.event}-${var.stage}"
+
+  tags = merge(var.tags, { Project = var.project })
 }
 
 resource "aws_sns_topic" "this" {
   name              = local.topic_name
   kms_master_key_id = var.kms_key_id
 
-  tags = merge(var.tags, {
+  tags = merge(local.tags, {
     Name      = local.topic_name
     Service   = var.service
     Event     = var.event
@@ -42,7 +44,30 @@ data "aws_iam_policy_document" "topic" {
 
     content {
       sid       = "AllowSubscribeFromListedAccounts"
-      actions   = ["sns:Subscribe", "sns:GetTopicAttributes"]
+      actions   = ["sns:Subscribe"]
+      resources = [aws_sns_topic.this.arn]
+
+      principals {
+        type        = "AWS"
+        identifiers = var.subscriber_account_ids
+      }
+
+      # 個人情報を含むイベントを HTTPS・email 等で外へ出させない。受け口は SQS だけ
+      condition {
+        test     = "StringEquals"
+        variable = "sns:Protocol"
+        values   = ["sqs"]
+      }
+    }
+  }
+
+  # GetTopicAttributes には sns:Protocol が付かないので、条件付きの Subscribe と分ける
+  dynamic "statement" {
+    for_each = length(var.subscriber_account_ids) > 0 ? [1] : []
+
+    content {
+      sid       = "AllowGetTopicAttributesFromListedAccounts"
+      actions   = ["sns:GetTopicAttributes"]
       resources = [aws_sns_topic.this.arn]
 
       principals {
@@ -85,5 +110,5 @@ resource "aws_cloudwatch_metric_alarm" "delivery_failed" {
   alarm_actions = [var.alarm_sns_topic_arn]
   ok_actions    = [var.alarm_sns_topic_arn]
 
-  tags = var.tags
+  tags = local.tags
 }

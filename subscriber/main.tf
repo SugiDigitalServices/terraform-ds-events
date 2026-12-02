@@ -7,14 +7,19 @@
 
 locals {
   queue_name = "sugi-ds-${var.consumer}-${var.service}-${var.event}-${var.stage}"
+
+  tags = merge(var.tags, { Project = var.project })
+
+  sqs_managed_sse_enabled = var.kms_key_id == null ? true : null
 }
 
 resource "aws_sqs_queue" "dlq" {
   name                      = "${local.queue_name}-dlq"
   message_retention_seconds = var.dlq_retention_seconds
   kms_master_key_id         = var.kms_key_id
+  sqs_managed_sse_enabled   = local.sqs_managed_sse_enabled
 
-  tags = merge(var.tags, {
+  tags = merge(local.tags, {
     Name      = "${local.queue_name}-dlq"
     ManagedBy = "terraform"
   })
@@ -25,6 +30,7 @@ resource "aws_sqs_queue" "this" {
   message_retention_seconds  = var.retention_seconds
   visibility_timeout_seconds = var.visibility_timeout_seconds
   kms_master_key_id          = var.kms_key_id
+  sqs_managed_sse_enabled    = local.sqs_managed_sse_enabled
 
   # 処理に失敗し続けたものは DLQ へ逃がす。逃がさないと、同じメッセージが後続を止め続ける
   redrive_policy = jsonencode({
@@ -32,7 +38,7 @@ resource "aws_sqs_queue" "this" {
     maxReceiveCount     = var.max_receive_count
   })
 
-  tags = merge(var.tags, {
+  tags = merge(local.tags, {
     Name      = local.queue_name
     Consumer  = var.consumer
     Service   = var.service
@@ -104,5 +110,5 @@ resource "aws_cloudwatch_metric_alarm" "dlq_not_empty" {
   alarm_actions = [var.alarm_sns_topic_arn]
   ok_actions    = [var.alarm_sns_topic_arn]
 
-  tags = var.tags
+  tags = local.tags
 }

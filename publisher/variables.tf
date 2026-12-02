@@ -49,6 +49,16 @@ variable "alarm_sns_topic_arn" {
   default     = null
 }
 
+variable "project" {
+  description = "Project タグの値（スギ薬局の AWS 利用標準で全リソースに必須。コスト按分に使う）"
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.project)) > 0
+    error_message = "project は空にできない。"
+  }
+}
+
 variable "tags" {
   description = "追加のタグ"
   type        = map(string)

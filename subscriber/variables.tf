@@ -67,6 +67,11 @@ variable "kms_key_id" {
   description = "キューの暗号化に使う KMS キー。null なら SQS 管理キー（SSE-SQS）で暗号化する"
   type        = string
   default     = null
+
+  validation {
+    condition     = var.kms_key_id == null ? true : length(trimspace(var.kms_key_id)) > 0
+    error_message = "kms_key_id は空にできない。SQS 管理キーで暗号化するなら null にする。"
+  }
 }
 
 variable "alarm_sns_topic_arn" {

@@ -64,15 +64,30 @@ variable "filter_policy" {
 }
 
 variable "kms_key_id" {
-  description = "キューの暗号化に使う KMS キー。null なら暗号化しない"
+  description = "キューの暗号化に使う KMS キー。null なら SQS 管理キー（SSE-SQS）で暗号化する"
   type        = string
   default     = null
+
+  validation {
+    condition     = var.kms_key_id == null ? true : length(trimspace(var.kms_key_id)) > 0
+    error_message = "kms_key_id は空にできない。SQS 管理キーで暗号化するなら null にする。"
+  }
 }
 
 variable "alarm_sns_topic_arn" {
   description = "DLQ に溜まったことを知らせる先。null ならアラームを作らない"
   type        = string
   default     = null
+}
+
+variable "project" {
+  description = "Project タグの値（スギ薬局の AWS 利用標準で全リソースに必須。コスト按分に使う）"
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.project)) > 0
+    error_message = "project は空にできない。"
+  }
 }
 
 variable "tags" {

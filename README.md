@@ -25,11 +25,12 @@ publisher のバグでも中央が切り分けることになる。**運用作�
 
 ```hcl
 module "member_withdrawn" {
-  source = "git::https://github.com/<org>/terraform-ds-events.git//publisher?ref=v1.0.0"
+  source = "git::https://github.com/<org>/terraform-ds-events.git//publisher?ref=v2.0.0"
 
   service = "sugi-account"
   event   = "member-withdrawn"
   stage   = var.stage
+  project = "sugi-account"
 
   subscriber_account_ids = ["111111111111", "222222222222"]
   alarm_sns_topic_arn    = aws_sns_topic.alerts.arn
@@ -39,23 +40,28 @@ module "member_withdrawn" {
 
 これだけで、トピック・許可の口・配信失敗のアラーム・タグが揃う。**名前は選べない**（下記）。
 
+許可リストのアカウントが購読できるのは **SQS だけ**（`sns:Protocol = sqs`）。個人情報を含むイベントを
+HTTPS や email で外へ出させないため。
+
 ### 受け取る側
 
 ```hcl
 module "on_member_withdrawn" {
-  source = "git::https://github.com/<org>/terraform-ds-events.git//subscriber?ref=v1.0.0"
+  source = "git::https://github.com/<org>/terraform-ds-events.git//subscriber?ref=v2.0.0"
 
   topic_arn = "arn:aws:sns:ap-northeast-1:333333333333:sugi-ds-sugi-account-member-withdrawn-prod"
   consumer  = "sugi-coupon"
   service   = "sugi-account"
   event     = "member-withdrawn"
   stage     = var.stage
+  project   = "sugi-coupon"
 
   alarm_sns_topic_arn = aws_sns_topic.alerts.arn
 }
 ```
 
-キュー・DLQ・再試行・受信の権限・DLQ のアラームが揃う。`queue_arn` を Lambda や ECS に渡す。
+キュー・DLQ・再試行・受信の権限・DLQ のアラームが揃う。キューと DLQ は必ず暗号化される
+（`kms_key_id` を渡せばその鍵、渡さなければ SQS 管理キー）。`queue_arn` を Lambda や ECS に渡す。
 
 ## 名前は規約で固定する
 
@@ -98,7 +104,7 @@ module "on_member_withdrawn" {
 
 ## module の版
 
-`ref=v1.0.0` で止める。**この repo を直しても、利用側が版を上げるまで何も起きない。**
+`ref=v2.0.0` のように版で止める。**この repo を直しても、利用側が版を上げるまで何も起きない。**
 中央が各サービスのデプロイを壊せない形にしてある。
 
 セキュリティの修正など、上げてほしい版があるときだけ連絡する。それが共通基盤側の唯一の仕事。
